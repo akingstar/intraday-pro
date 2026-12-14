@@ -8,7 +8,7 @@ function renderList(id,items,click){
     const label=x.value||side;
     const detail=x.sub||(Number.isFinite(Number(x.confidence))?`Confidence ${fmt(x.confidence,0)}%`:'');
     return `<div class="listitem ${top?'scanner-top-setup':''}" data-symbol="${x.symbol}">
-      <span><strong>${x.symbol}</strong><small>${top?'TOP SETUP · ':''}${detail}</small></span>
+      <span><strong>${x.symbol}</strong><small>${top?'HIGH AGREEMENT · ':''}${detail}</small></span>
       <b class="${x.side===1?'good':x.side===-1?'bad':''}">${label}</b>
     </div>`;
   }).join('')||'<span class="muted">No strong signals found</span>';
@@ -113,14 +113,14 @@ function initUpgradeUI(){
   }
   mode.onclick=()=>{pro=!pro;applyMode()};
   $('autoPaperBtn').onclick=()=>{
-    if(g.Paper?.toggle){g.Paper.toggle();renderPaper();renderAssistant()}
+    if(g.Paper?.toggle){g.Paper.toggle();g.paperDecisionReason=g.Paper.summary().enabled?'Enabled; waiting for next closed candle.':'Disabled by user.';renderPaper();renderAssistant()}
   };
 }
 function renderSmartAction(a,price,riskPct){
   if(!a)return;
   text('smartDecision',a.side===1?'BUY NOW':a.side===-1?'SELL / SHORT NOW':'WAIT — NO TRADE');
-  text('smartConfidence',`OOS confidence ${fmt(a.confidence,0)}%`);
-  text('smartReason',a.side===1?'Market direction aur test signal bullish hain. Stop loss ke saath paper entry dekhein.':a.side===-1?'Market direction aur test signal bearish hain. Risk limit ke saath paper entry dekhein.':'Abhi confirmed edge nahi mila. Behtar setup ka intezar karein.');
+  text('smartConfidence',`OOS weighted agreement ${fmt(a.confidence,0)}%`);
+  text('smartReason',a.side===1?'Market direction aur test signal bullish hain. Stop loss ke saath paper entry dekhein.':a.side===-1?'Market direction aur test signal bearish hain. Risk limit ke saath paper entry dekhein.':(a.reason||'Abhi confirmed edge nahi mila.')+' Behtar setup ka intezar karein.');
   text('smartEntry',a.side?fmt(a.entry,6):'—');
   text('smartTP',a.side?fmt(a.tp,6):'—');
   text('smartSL',a.side?fmt(a.sl,6):'—');
@@ -135,8 +135,8 @@ function renderAssistant(){
   const s=g.Paper.summary(),t=s.open;
   text('autoPaperBtn',s.enabled?'Auto-Paper ON':'Auto-Paper OFF');
   if(!t){
-    text('assistantStatus','No active paper trade');
-    text('assistantDetail',`Paper balance $${fmt(s.balance)} · ${s.trades.length} closed trades · Simulated only`);
+    text('assistantStatus',s.enabled?'Auto-Paper ON · no active trade':'Auto-Paper OFF');
+    text('assistantDetail',`${g.paperDecisionReason||'Waiting for next eligible closed candle.'} Paper balance $${fmt(s.balance)} · ${s.trades.length} closed trades · Simulated only`);
     return;
   }
   const px=Number(g.currentPrice)||t.entry;

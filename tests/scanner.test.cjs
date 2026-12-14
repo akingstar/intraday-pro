@@ -30,7 +30,12 @@ const candles = Array.from({ length: 220 }, (_, i) => ({
 }));
 
 test('NSE basket scans supplied symbols without requesting crypto tickers', async () => {
-  const scanner = loadScanner(() => ({ side: 'BUY', confidence: 78 }));
+  const scanner = loadScanner(() => ({
+    side: 1, confidence: 78,
+    signals: [
+      { signal: 1 }, { signal: -1 }, { signal: 1 }, { signal: 0 }
+    ]
+  }));
   const symbols = ['RELIANCE.NS', 'TCS.NS', '^NSEI'];
   const requested = [];
   let tickerCalls = 0;
@@ -47,6 +52,10 @@ test('NSE basket scans supplied symbols without requesting crypto tickers', asyn
   assert.equal(result.scanned, 3);
   assert.equal(result.length, 3);
   assert.equal(result[0].confidence, 78);
+  assert.equal(result[0].votes, 3);
+  assert.equal(result[0].activeStrategies, 4);
+  assert.equal(result[0].buyVotes, 2);
+  assert.equal(result[0].sellVotes, 1);
   assert.equal(result.failures.length, 0);
 });
 

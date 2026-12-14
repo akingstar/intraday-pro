@@ -22,8 +22,13 @@ async function scan(fetcher,tickerFetcher,enabled,symbols=null){
           return null;
         }
         const r=g.Backtest.consensus(c,5,enabled);
+        const signals=Array.isArray(r.signals)?r.signals:[];
+        const buyVotes=signals.filter(x=>x.signal===1).length;
+        const sellVotes=signals.filter(x=>x.signal===-1).length;
         return r.side&&r.confidence>=65
-          ?{symbol:t.symbol,side:r.side,confidence:r.confidence,volume:t.quoteVolume||0}
+          ?{symbol:t.symbol,side:r.side,confidence:r.confidence,
+            votes:buyVotes+sellVotes,activeStrategies:signals.length,
+            buyVotes,sellVotes,volume:t.quoteVolume||0}
           :null;
       }catch(e){
         failures.push({symbol:t.symbol,error:e.message||'Data unavailable'});
