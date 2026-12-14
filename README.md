@@ -23,7 +23,7 @@ Open `http://127.0.0.1:8000` in Android browser. The lightweight-charts library 
 - Per-strategy hold-N-candle close-to-close backtest, fee estimate, win %, average return, profit factor and max drawdown. This simple backtest does not model intrabar SL/TP; paper engine does.
 - Paper trading is local-browser only: $10,000 initial balance, risk sizing, ATR stop, 2R target, 0.1% exit fee estimate. Open positions close when candle high/low touches SL/TP. If both touch in one candle, stop is conservatively assumed first.
 - Signal log and local settings persist in localStorage. Signal outcome settlement requires the logged candle to remain in the currently loaded 1000-candle window.
-- Scanner checks a fixed liquid-symbol basket sequentially; it can take time and is rate-limit sensitive.
+- Scanner supports Crypto Top 20 USDT pairs ranked by 24h quote volume and a fixed 7-symbol NSE basket (`RELIANCE.NS`, `TCS.NS`, `INFY.NS`, `HDFCBANK.NS`, `ICICIBANK.NS`, `^NSEI`, `^NSEBANK`). Both use 15m candles and OOS consensus; qualifying signals require confidence >=65%. Requests run in batches of three with a short pause and may be rate-limit sensitive.
 - Trending panel filters USDT tickers by quote volume > $10m and ranks absolute 24h movers.
 - Accuracy is historical and not a prediction guarantee. Survivorship bias, fees, slippage, latency and regime changes can materially alter results.
 
@@ -58,12 +58,13 @@ Educational tool, financial advice nahi, paper trade pehle. This app has no real
 - Reported fields: closed trades, wins/losses, win rate, profit factor, max drawdown, average R and an equity curve. Small samples (<5 closed trades) are marked low sample. These results are historical simulations, not a guarantee.
 - Paper and test equity curves use Lightweight Charts line series. Paper balance remains browser-local.
 - Every strategy has a persistent ON/OFF switch in Settings. Disabled strategies are excluded from weights and consensus.
-- Scanner gets the live Binance 24hr ticker list, ranks USDT pairs by quote volume, selects 20, then requests klines in batches of three with a short pause.
+- Crypto scanner gets the live Binance 24hr ticker list, ranks USDT pairs by quote volume, selects 20, then requests 15m klines in batches of three with a short pause. NSE scanner uses the fixed 7-symbol basket and the configured Cloudflare Worker/Yahoo data source.
 
 ## NSE mode and Telegram
-1. Deploy `worker/worker.js` as a Cloudflare Worker (free tier availability/limits apply). `GET /nse?symbol=RELIANCE.NS&range=5d&interval=5m` proxies Yahoo chart data with CORS. The dashboard has Crypto/NSE mode and common NSE symbols (`RELIANCE.NS`, `TCS.NS`, `INFY.NS`, `^NSEI`, `^NSEBANK`).
+1. Deploy `worker/worker.js` as a Cloudflare Worker (free tier availability/limits apply). `GET /nse?symbol=RELIANCE.NS&range=5d&interval=5m` proxies Yahoo chart data with CORS. The dashboard has Crypto/NSE mode, common NSE symbols, and an NSE scanner basket of seven symbols: `RELIANCE.NS`, `TCS.NS`, `INFY.NS`, `HDFCBANK.NS`, `ICICIBANK.NS`, `^NSEI`, and `^NSEBANK`.
 2. Set the Worker URL in dashboard Settings. NSE requests fail visibly if Worker/Yahoo data is unavailable; the app never fabricates NSE prices or signals. Yahoo may delay, throttle or change access.
-3. For Telegram, configure Worker secrets: `wrangler secret put TELEGRAM_BOT_TOKEN` and `wrangler secret put TELEGRAM_CHAT_ID`. Enter Worker URL in Settings and use Test alert. Strong BUY/SELL consensus alerts are sent automatically when confidence meets the configured threshold. Do not expose the Worker URL as a secret; Telegram credentials remain only in Worker secrets.
+3. NSE chart history requests use `1d` for 1m, `5d` for 5m, `1mo` for 15m, and `3mo` for 1h. Yahoo intraday history and availability may vary. The scanner evaluates 15m candles and requires at least 210 candles; unavailable symbols are reported rather than treated as signals.
+4. For Telegram, configure Worker secrets: `wrangler secret put TELEGRAM_BOT_TOKEN` and `wrangler secret put TELEGRAM_CHAT_ID`. Enter Worker URL in Settings and use Test alert. Strong BUY/SELL consensus alerts are sent automatically when confidence meets the configured threshold. Do not expose the Worker URL as a secret; Telegram credentials remain only in Worker secrets.
 
 ## Quant limitations
 Walk-forward train/test uses one chronological 70/30 split (not repeated rolling folds). Signal decisions use candle close and only candles available at that point. Bracket fills assume stop/target price without modeling gaps, spread or slippage; fees are modeled at 0.1% per side. Yahoo intraday availability varies. Paper trading is simulated only; no exchange order APIs are present.
