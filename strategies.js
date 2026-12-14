@@ -1,40 +1,169 @@
-/* Har strategy function latest candle par 1 BUY, -1 SELL, 0 neutral deti hai. */
-(function(g){'use strict';const I=g.Indicators;const last=a=>a?.[a.length-1],prev=a=>a?.[a.length-2],cross=(a,b)=>last(a)>last(b)&&prev(a)<=prev(b)?1:last(a)<last(b)&&prev(a)>=prev(b)?-1:0;const close=c=>c.map(x=>x.close);const make=(name,fn,group)=>({name,group,signal:(c)=>{try{let v=fn(c);return v===1||v===-1?v:0}catch(_){return 0}}});const S=[];
-S.push(make('EMA 9/21',c=>cross(I.ema(close(c),9),I.ema(close(c),21)),'Trend'));
-S.push(make('EMA 20/50',c=>cross(I.ema(close(c),20),I.ema(close(c),50)),'Trend'));
-S.push(make('EMA 50/200',c=>cross(I.ema(close(c),50),I.ema(close(c),200)),'Trend'));
-S.push(make('MACD',c=>{let m=I.macd(close(c));return cross(m.macd,m.signal)},'Trend'));
-S.push(make('Supertrend',c=>{let x=I.supertrend(c);return last(x.dir)!==prev(x.dir)?last(x.dir):0},'Trend'));
-S.push(make('ADX + DI',c=>{let x=I.adx(c);return last(x.adx)>20?last(x.plus)>last(x.minus)?1:last(x.minus)>last(x.plus)?-1:0:0},'Trend'));
-S.push(make('Parabolic SAR',c=>last(c).close>last(I.psar(c))?1:last(c).close<last(I.psar(c))?-1:0,'Trend'));
-S.push(make('Ichimoku TK + cloud',c=>{let mid=(n)=>c.map((x,i)=>{if(i<n-1)return null;let s=c.slice(i-n+1,i+1);return(Math.max(...s.map(z=>z.high))+Math.min(...s.map(z=>z.low)))/2});let t=mid(9),k=mid(26),a=c.map((_,i)=>(t[i]+k[i])/2),b=mid(52);return last(t)>last(k)&&last(c).close>Math.max(last(a),last(b))?1:last(t)<last(k)&&last(c).close<Math.min(last(a),last(b))?-1:0},'Trend'));
-S.push(make('Heikin-Ashi',c=>{let h=I.heikin(c);return last(h).close>last(h).open&&prev(h).close<=prev(h).open?1:last(h).close<last(h).open&&prev(h).close>=prev(h).open?-1:0},'Trend'));
-S.push(make('Donchian breakout',c=>{let s=c.slice(-21,-1);return last(c).close>Math.max(...s.map(x=>x.high))?1:last(c).close<Math.min(...s.map(x=>x.low))?-1:0},'Trend'));
-S.push(make('Keltner breakout',c=>{let e=I.ema(close(c),20),a=I.atr(c,10),i=c.length-1;return last(c).close>e[i]+2*a[i]?1:last(c).close<e[i]-2*a[i]?-1:0},'Trend'));
-S.push(make('Aroon',c=>{let x=I.aroon(c,25),v=last(x);return v&&v.up>70&&v.down<30?1:v&&v.down>70&&v.up<30?-1:0},'Trend'));
-S.push(make('RSI 30/70',c=>{let x=I.rsi(close(c));return last(x)<30?1:last(x)>70?-1:0},'Momentum'));
-S.push(make('RSI divergence',c=>{let r=I.rsi(close(c)),i=c.length-1;if(i<8)return 0;let p=c.slice(i-5,i+1),rr=r.slice(i-5,i+1);return p[5].low<p[0].low&&rr[5]>rr[0]+4?1:p[5].high>p[0].high&&rr[5]<rr[0]-4?-1:0},'Momentum'));
-S.push(make('Stochastic',c=>{let x=I.stochastic(c);return last(x.k)<20&&last(x.k)>last(x.d)?1:last(x.k)>80&&last(x.k)<last(x.d)?-1:0},'Momentum'));
-S.push(make('StochRSI',c=>{let r=I.rsi(close(c)),s=I.stochastic(r.map((v,i)=>({high:v??50,low:v??50,close:v??50,open:v??50})));return last(s.k)<20&&last(s.k)>last(s.d)?1:last(s.k)>80&&last(s.k)<last(s.d)?-1:0},'Momentum'));
-S.push(make('CCI',c=>{let x=I.cci(c);return last(x)<-100?1:last(x)>100?-1:0},'Momentum'));
-S.push(make('Williams %R',c=>{let x=I.williams(c);return last(x)<-80?1:last(x)>-20?-1:0},'Momentum'));
-S.push(make('ROC',c=>{let x=I.roc(c);return last(x)>0&&prev(x)<=0?1:last(x)<0&&prev(x)>=0?-1:0},'Momentum'));
-S.push(make('MFI',c=>{let x=I.mfi(c);return last(x)<20?1:last(x)>80?-1:0},'Momentum'));
-S.push(make('Awesome Oscillator',c=>{let m=c.map(x=>(x.high+x.low)/2),a=I.sma(m,5),b=I.sma(m,34),x=a.map((v,i)=>v-b[i]);return last(x)>0&&prev(x)<=0?1:last(x)<0&&prev(x)>=0?-1:0},'Momentum'));
-S.push(make('Bollinger bounce',c=>{let x=I.bollinger(close(c));return last(c).close<last(x.lower)?1:last(c).close>last(x.upper)?-1:0},'Volatility'));
-S.push(make('Bollinger squeeze breakout',c=>{let x=I.bollinger(close(c)),i=c.length-1,w=x.upper.map((v,j)=>v&&x.mid[j]?(v-x.lower[j])/x.mid[j]:null);return w[i]<.04&&c[i].close>c[i-1].high?1:w[i]<.04&&c[i].close<c[i-1].low?-1:0},'Volatility'));
-S.push(make('ATR breakout',c=>{let a=I.atr(c,14),i=c.length-1;return c[i].close>c[i-1].high+a[i]*.2?1:c[i].close<c[i-1].low-a[i]*.2?-1:0},'Volatility'));
-S.push(make('Opening range breakout',c=>{let n=Math.min(12,c.length-1),s=c.slice(-n-1,-1),h=Math.max(...s.map(x=>x.high)),l=Math.min(...s.map(x=>x.low));return last(c).close>h?1:last(c).close<l?-1:0},'Volatility'));
-S.push(make('VWAP cross',c=>cross(close(c),I.vwap(c)),'Volume'));
-S.push(make('OBV trend',c=>cross(I.ema(I.obv(c),5),I.ema(I.obv(c),20)),'Volume'));
-S.push(make('Volume spike candle',c=>{let v=c.map(x=>x.volume),a=I.sma(v,20),i=c.length-1;return v[i]>a[i]*2&&c[i].close>c[i].open?1:v[i]>a[i]*2&&c[i].close<c[i].open?-1:0},'Volume'));
-S.push(make('Chaikin Money Flow',c=>{let x=I.cmf(c);return last(x)>.05&&prev(x)<=.05?1:last(x)<-.05&&prev(x)>=-.05?-1:0},'Volume'));
-S.push(make('Engulfing',c=>{let a=c.at(-2),b=c.at(-1);return b.close>b.open&&a.close<a.open&&b.close>a.open&&b.open<a.close?1:b.close<b.open&&a.close>a.open&&b.open>a.close&&b.close<a.open?-1:0},'Price action'));
-S.push(make('Hammer / Shooting Star',c=>{let x=last(c),body=Math.abs(x.close-x.open)||1e-9,lo=Math.min(x.open,x.close)-x.low,up=x.high-Math.max(x.open,x.close);return lo>body*2&&up<body?1:up>body*2&&lo<body?-1:0},'Price action'));
-S.push(make('Morning / Evening Star',c=>{let a=c.at(-3),b=c.at(-2),d=c.at(-1),mid=(a.open+a.close)/2;return a.close<a.open&&Math.abs(b.close-b.open)<Math.abs(a.close-a.open)*.35&&d.close>d.open&&d.close>mid?1:a.close>a.open&&Math.abs(b.close-b.open)<Math.abs(a.close-a.open)*.35&&d.close<d.open&&d.close<mid?-1:0},'Price action'));
-S.push(make('Inside bar breakout',c=>{let a=c.at(-2),b=c.at(-1),p=c.at(-3);return a.high<p.high&&a.low>p.low&&b.close>p.high?1:a.high<p.high&&a.low>p.low&&b.close<p.low?-1:0},'Price action'));
-S.push(make('Pin bar',c=>{let x=last(c),body=Math.abs(x.close-x.open)||1e-9,lo=Math.min(x.open,x.close)-x.low,up=x.high-Math.max(x.open,x.close);return lo>body*2.5&&x.close>(x.high+x.low)/2?1:up>body*2.5&&x.close<(x.high+x.low)/2?-1:0},'Price action'));
-S.push(make('Support resistance breakout',c=>{let s=c.slice(-21,-1),h=Math.max(...s.map(x=>x.high)),l=Math.min(...s.map(x=>x.low));return last(c).close>h?1:last(c).close<l?-1:0},'Price action'));
-S.push(make('Fibonacci retracement bounce',c=>{let s=c.slice(-50),hi=Math.max(...s.map(x=>x.high)),lo=Math.min(...s.map(x=>x.low)),r=hi-lo,p=last(c).close;return r&&p>lo+r*.58&&p<lo+r*.64&&last(c).close>last(c).open?1:r&&p<hi-r*.58&&p>hi-r*.64&&last(c).close<last(c).open?-1:0},'Price action'));
-// Naya strategy add karna: S.push(make('Name', candles => 1/-1/0, 'Group'))
-g.Strategies=S;g.strategySignals=(candles,enabled)=>S.filter(s=>!enabled||enabled[s.name]!==false).map(s=>({name:s.name,group:s.group,signal:candles.length>205?s.signal(candles):0}));})(window);
+/* Intraday Pro: one-pass, shared-cache strategy registry. */
+(function(g){
+'use strict';
+
+const last=a=>a&&a.length?a[a.length-1]:undefined;
+const valid=v=>v===1||v===-1?v:0;
+const crossAt=(a,b,i)=>{
+  if(i<1)return 0;
+  return a[i]>b[i]&&a[i-1]<=b[i-1]?1:
+         a[i]<b[i]&&a[i-1]>=b[i-1]?-1:0;
+};
+const make=(id,name,category,fn)=>({
+  id,name,category,group:category,
+  compute(ind){
+    const n=ind.length,out=new Int8Array(n);
+    for(let i=0;i<n;i++)out[i]=valid(fn(ind,i));
+    return out;
+  },
+  /* Backward-compatible latest-candle API. */
+  signal(candles){
+    try{
+      const ind=g.buildIndicatorCache(candles);
+      const out=this.compute(ind);
+      return out.length?valid(out[out.length-1]):0;
+    }catch(_){return 0}
+  }
+});
+
+const S=[
+make('ema-9-21','EMA 9/21','Trend',(d,i)=>crossAt(d.ema9,d.ema21,i)),
+make('ema-20-50','EMA 20/50','Trend',(d,i)=>crossAt(d.ema20,d.ema50,i)),
+make('ema-50-200','EMA 50/200','Trend',(d,i)=>crossAt(d.ema50,d.ema200,i)),
+make('macd','MACD','Trend',(d,i)=>crossAt(d.macd.macd,d.macd.signal,i)),
+make('supertrend','Supertrend','Trend',(d,i)=>i&&d.supertrend.dir[i]!==d.supertrend.dir[i-1]?d.supertrend.dir[i]:0),
+make('adx-di','ADX + DI','Trend',(d,i)=>d.adx14.adx[i]>20?
+  d.adx14.plus[i]>d.adx14.minus[i]?1:
+  d.adx14.minus[i]>d.adx14.plus[i]?-1:0:0),
+make('parabolic-sar','Parabolic SAR','Trend',(d,i)=>
+  d.close[i]>d.psar[i]?1:d.close[i]<d.psar[i]?-1:0),
+make('ichimoku','Ichimoku TK + cloud','Trend',(d,i)=>
+  d.ichimoku9[i]>d.ichimoku26[i]&&
+  d.close[i]>Math.max(d.ichimokuA[i],d.ichimoku52[i])?1:
+  d.ichimoku9[i]<d.ichimoku26[i]&&
+  d.close[i]<Math.min(d.ichimokuA[i],d.ichimoku52[i])?-1:0),
+make('heikin-ashi','Heikin-Ashi','Trend',(d,i)=>i&&
+  d.heikin[i].close>d.heikin[i].open&&
+  d.heikin[i-1].close<=d.heikin[i-1].open?1:
+  i&&d.heikin[i].close<d.heikin[i].open&&
+  d.heikin[i-1].close>=d.heikin[i-1].open?-1:0),
+make('donchian','Donchian breakout','Trend',(d,i)=>
+  d.close[i]>d.prevHigh20[i]?1:
+  d.close[i]<d.prevLow20[i]?-1:0),
+make('keltner','Keltner breakout','Trend',(d,i)=>
+  d.close[i]>d.ema20[i]+2*d.atr10[i]?1:
+  d.close[i]<d.ema20[i]-2*d.atr10[i]?-1:0),
+make('aroon','Aroon','Trend',(d,i)=>
+  d.aroon25.up[i]>70&&d.aroon25.down[i]<30?1:
+  d.aroon25.down[i]>70&&d.aroon25.up[i]<30?-1:0),
+
+make('rsi-30-70','RSI 30/70','Momentum',(d,i)=>
+  d.rsi14[i]<30?1:d.rsi14[i]>70?-1:0),
+make('rsi-divergence','RSI divergence','Momentum',(d,i)=>{
+  if(i<8)return 0;
+  return d.low[i]<d.low[i-5]&&d.rsi14[i]>d.rsi14[i-5]+4?1:
+    d.high[i]>d.high[i-5]&&d.rsi14[i]<d.rsi14[i-5]-4?-1:0;
+}),
+make('stochastic','Stochastic','Momentum',(d,i)=>
+  d.stochastic14.k[i]<20&&d.stochastic14.k[i]>d.stochastic14.d[i]?1:
+  d.stochastic14.k[i]>80&&d.stochastic14.k[i]<d.stochastic14.d[i]?-1:0),
+make('stoch-rsi','StochRSI','Momentum',(d,i)=>
+  d.stochRsi.k[i]<20&&d.stochRsi.k[i]>d.stochRsi.d[i]?1:
+  d.stochRsi.k[i]>80&&d.stochRsi.k[i]<d.stochRsi.d[i]?-1:0),
+make('cci','CCI','Momentum',(d,i)=>
+  d.cci20[i]<-100?1:d.cci20[i]>100?-1:0),
+make('williams-r','Williams %R','Momentum',(d,i)=>
+  d.williams14[i]<-80?1:d.williams14[i]>-20?-1:0),
+make('roc','ROC','Momentum',(d,i)=>
+  i>0&&d.roc12[i]>0&&d.roc12[i-1]<=0?1:
+  i>0&&d.roc12[i]<0&&d.roc12[i-1]>=0?-1:0),
+make('mfi','MFI','Momentum',(d,i)=>
+  d.mfi14[i]<20?1:d.mfi14[i]>80?-1:0),
+make('awesome-oscillator','Awesome Oscillator','Momentum',(d,i)=>{
+  const a=d.aoFast[i]-d.aoSlow[i];
+  const b=i?d.aoFast[i-1]-d.aoSlow[i-1]:NaN;
+  return a>0&&b<=0?1:a<0&&b>=0?-1:0;
+}),
+
+make('bollinger-bounce','Bollinger bounce','Volatility',(d,i)=>
+  d.close[i]<d.bollinger20.lower[i]?1:
+  d.close[i]>d.bollinger20.upper[i]?-1:0),
+make('bollinger-squeeze','Bollinger squeeze breakout','Volatility',(d,i)=>{
+  const mid=d.bollinger20.mid[i];
+  const width=d.bollinger20.upper[i]&&mid?
+    (d.bollinger20.upper[i]-d.bollinger20.lower[i])/mid:null;
+  return width<.04&&i&&d.close[i]>d.high[i-1]?1:
+    width<.04&&i&&d.close[i]<d.low[i-1]?-1:0;
+}),
+make('atr-breakout','ATR breakout','Volatility',(d,i)=>i&&
+  d.close[i]>d.high[i-1]+d.atr14[i]*.2?1:
+  i&&d.close[i]<d.low[i-1]-d.atr14[i]*.2?-1:0),
+make('opening-range','Opening range breakout','Volatility',(d,i)=>
+  d.close[i]>d.prevHigh12[i]?1:
+  d.close[i]<d.prevLow12[i]?-1:0),
+
+make('vwap-cross','VWAP cross','Volume',(d,i)=>crossAt(d.close,d.vwap,i)),
+make('obv-trend','OBV trend','Volume',(d,i)=>crossAt(d.obvEma5,d.obvEma20,i)),
+make('volume-spike','Volume spike candle','Volume',(d,i)=>
+  d.volume[i]>d.smaVolume20[i]*2&&d.close[i]>d.open[i]?1:
+  d.volume[i]>d.smaVolume20[i]*2&&d.close[i]<d.open[i]?-1:0),
+make('chaikin-money-flow','Chaikin Money Flow','Volume',(d,i)=>
+  i&&d.cmf20[i]>.05&&d.cmf20[i-1]<=.05?1:
+  i&&d.cmf20[i]<-.05&&d.cmf20[i-1]>=-.05?-1:0),
+
+make('engulfing','Engulfing','Price action',(d,i)=>{
+  if(i<1)return 0;
+  const a=d.candles[i-1],b=d.candles[i];
+  return b.close>b.open&&a.close<a.open&&b.close>a.open&&b.open<a.close?1:
+    b.close<b.open&&a.close>a.open&&b.open>a.close&&b.close<a.open?-1:0;
+}),
+make('hammer-shooting-star','Hammer / Shooting Star','Price action',(d,i)=>{
+  const x=d.candles[i],body=Math.abs(x.close-x.open)||1e-9;
+  const lo=Math.min(x.open,x.close)-x.low;
+  const up=x.high-Math.max(x.open,x.close);
+  return lo>body*2&&up<body?1:up>body*2&&lo<body?-1:0;
+}),
+make('morning-evening-star','Morning / Evening Star','Price action',(d,i)=>{
+  if(i<2)return 0;
+  const a=d.candles[i-2],b=d.candles[i-1],x=d.candles[i];
+  const mid=(a.open+a.close)/2;
+  return a.close<a.open&&Math.abs(b.close-b.open)<Math.abs(a.close-a.open)*.35&&
+    x.close>x.open&&x.close>mid?1:
+    a.close>a.open&&Math.abs(b.close-b.open)<Math.abs(a.close-a.open)*.35&&
+    x.close<x.open&&x.close<mid?-1:0;
+}),
+make('inside-bar','Inside bar breakout','Price action',(d,i)=>{
+  if(i<2)return 0;
+  const a=d.candles[i-1],x=d.candles[i],p=d.candles[i-2];
+  return a.high<p.high&&a.low>p.low&&x.close>p.high?1:
+    a.high<p.high&&a.low>p.low&&x.close<p.low?-1:0;
+}),
+make('pin-bar','Pin bar','Price action',(d,i)=>{
+  const x=d.candles[i],body=Math.abs(x.close-x.open)||1e-9;
+  const lo=Math.min(x.open,x.close)-x.low;
+  const up=x.high-Math.max(x.open,x.close);
+  return lo>body*2.5&&x.close>(x.high+x.low)/2?1:
+    up>body*2.5&&x.close<(x.high+x.low)/2?-1:0;
+}),
+make('support-resistance','Support resistance breakout','Price action',(d,i)=>
+  d.close[i]>d.prevHigh20[i]?1:
+  d.close[i]<d.prevLow20[i]?-1:0),
+make('fibonacci-bounce','Fibonacci retracement bounce','Price action',(d,i)=>{
+  const hi=d.fibonacciHigh50[i],lo=d.fibonacciLow50[i],range=hi-lo,p=d.close[i];
+  const x=d.candles[i];
+  return range&&p>lo+range*.58&&p<lo+range*.64&&x.close>x.open?1:
+    range&&p<hi-range*.58&&p>hi-range*.64&&x.close<x.open?-1:0;
+})
+];
+
+g.Strategies=S;
+g.strategySignals=(candles,enabled)=>{
+  const active=S.filter(s=>!enabled||enabled[s.name]!==false);
+  if(candles.length<=205)return active.map(s=>({name:s.name,group:s.category,signal:0}));
+  const ind=g.buildIndicatorCache(candles);
+  return active.map(s=>({
+    name:s.name,group:s.category,
+    signal:(()=>{const a=s.compute(ind);return a.length?a[a.length-1]:0})()
+  }));
+};
+})(window);

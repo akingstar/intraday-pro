@@ -70,6 +70,22 @@ function rollingExtrema(values, period, mode) {
   return out;
 }
 
+function rollingPartialExtrema(values, period, mode) {
+  const n=values.length, out=new Float64Array(n);
+  const deque=new Int32Array(n);
+  let head=0,tail=0;
+  const isBetter=mode==='max'?(a,b)=>a>=b:(a,b)=>a<=b;
+
+  for(let i=0;i<n;i++){
+    const x=Number(values[i]);
+    while(head<tail&&deque[head]<=i-period)head++;
+    while(head<tail&&isBetter(x,Number(values[deque[tail-1]])))tail--;
+    deque[tail++]=i;
+    out[i]=Number(values[deque[head]]);
+  }
+  return out;
+}
+
 function rollingHigh(candles, period) {
   return rollingExtrema(candles.map(x=>x.high), period, 'max');
 }
@@ -79,9 +95,8 @@ function rollingLow(candles, period) {
 function rollingWilliams(candles, period=14) {
   const high=rollingHigh(candles,period);
   const low=rollingLow(candles,period);
-  const out=new Float64Array(candles.length);
-  for(let i=0;i<candles.length;i++){
-    if(i<period-1){out[i]=NaN;continue;}
+  const out=Array(candles.length).fill(null);
+  for(let i=period-1;i<candles.length;i++){
     const range=high[i]-low[i];
     out[i]=range===0?-50:-100*(high[i]-candles[i].close)/range;
   }
@@ -126,7 +141,7 @@ function buildCache(candles) {
     candles, length:n, open,high,low,close,volume,time,
     ema9:ema(9),ema20:ema(20),ema21:ema(21),
     ema50:ema(50),ema200:ema(200),
-    smaVolume20:sma(20),
+    smaVolume20:Array.from(sma(20),v=>Number.isNaN(v)?null:v),
     rsi14:I.rsi(close,14),
     atr14:I.atr(candles,14),
     atr10:I.atr(candles,10),
@@ -151,9 +166,66 @@ function buildCache(candles) {
     rollingLow21:rollingLow(candles,21),
     rollingHigh50:rollingHigh(candles,50),
     rollingLow50:rollingLow(candles,50),
+    fibonacciHigh50:rollingPartialExtrema(high,50,'max'),
+    fibonacciLow50:rollingPartialExtrema(low,50,'min'),
     rollingStd20:rollingStd(close,20),
     rollingCloseSum20:rollingSum(close,20)
   };
+
+  /* Additional arrays required by the 36 one-pass strategies. */
+  cache.ema5=I.ema(close,5);
+  cache.ema12=I.ema(close,12);
+  cache.ema26=I.ema(close,26);
+
+  const midpoint=(period)=>{
+    const h=rollingHigh(candles,period);
+    const l=rollingLow(candles,period);
+    const out=Array(n).fill(null);
+    for(let i=period-1;i<n;i++) out[i]=(h[i]+l[i])/2;
+    return out;
+  };
+  cache.ichimoku9=midpoint(9);
+  cache.ichimoku26=midpoint(26);
+  cache.ichimoku52=midpoint(52);
+  cache.ichimokuA=Array(n).fill(null);
+  for(let i=0;i<n;i++)
+    cache.ichimokuA[i]=(cache.ichimoku9[i]+cache.ichimoku26[i])/2;
+
+  const rsiCandles=cache.rsi14.map(v=>{
+    const x=Number.isFinite(v)?v:50;
+    return {open:x,high:x,low:x,close:x,volume:0};
+  });
+  cache.stochRsi=I.stochastic(rsiCandles);
+
+  const midPrice=new Float64Array(n);
+  for(let i=0;i<n;i++) midPrice[i]=(high[i]+low[i])/2;
+  cache.aoFast=I.sma(midPrice,5);
+  cache.aoSlow=I.sma(midPrice,34);
+
+  cache.obvEma5=I.ema(cache.obv,5);
+  cache.obvEma20=I.ema(cache.obv,20);
+
+  /* Previous-candle rolling extrema; each candle is inserted once. */
+  const previousExtrema=(values,period,mode)=>{
+    const out=new Float64Array(n);
+    const q=new Int32Array(n);
+    let head=0,tail=0;
+    const better=mode==="max"?(a,b)=>a>=b:(a,b)=>a<=b;
+    for(let i=0;i<n;i++){
+      while(head<tail && q[head]<i-period) head++;
+      out[i]=head<tail?values[q[head]]:
+        (mode==="max"?-Infinity:Infinity);
+      const x=values[i];
+      while(head<tail && better(x,values[q[tail-1]])) tail--;
+      q[tail++]=i;
+    }
+    return out;
+  };
+  cache.prevHigh20=previousExtrema(high,20,"max");
+  cache.prevLow20=previousExtrema(low,20,"min");
+  cache.prevHigh12=previousExtrema(high,12,"max");
+  cache.prevLow12=previousExtrema(low,12,"min");
+
   return cache;
 }
 
